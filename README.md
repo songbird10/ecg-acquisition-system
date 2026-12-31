@@ -88,6 +88,27 @@ The moving window replays six seconds at a time from a preprocessed 12-second si
 
 **Try a controlled comparison.** Keep the bandpass enabled. Turn off the notch and click **Apply settings**. Record the 60 Hz amplitude, then restore the notch and compare. The random seed stays fixed. A timing warning means detected beats differ from the known simulation by count or by more than 20 ms.
 
+## Phase 2A · Test the acquisition software without hardware
+
+Run these in PowerShell using the existing Phase 1 environment. Choose a new CSV name for every run. The captures folder is excluded from Git.
+
+```powershell
+.\.venv\Scripts\python.exe software/test_capture.py
+.\.venv\Scripts\python.exe software/capture_ecg.py --demo --output captures/demo.csv
+```
+
+The demo converts the synthetic trace to 10-bit counts using an illustrative offset of 512 and 200 counts per synthetic mV. It feeds ASCII lines into the same parser used for the Uno. It runs without serial timing and does not establish a physical voltage calibration. The parser rejects invalid lines and stops on timeout before writing a CSV.
+
+### Phase 2B · Only after the bench setup is ready
+
+Follow the Arduino and pyserial setup in the roadmap first. Close Serial Monitor, confirm the port and replace COM4 below with the actual port. Use only an off-body bench signal source.
+
+```powershell
+.\.venv\Scripts\python.exe software/capture_ecg.py --port COM4 --output captures/bench01.csv
+```
+
+The script waits for reset, synchronizes at a newline and collects 3,000 samples at 115200 baud. CSV time is sample index divided by 250. Host throughput is an approximate check. The count-only sketch cannot reveal individual missing samples or measure sample jitter. Verify timing separately before interpreting recorded intervals.
+
 ## Engineering choices
 
 - **250 Hz** gives 4 ms per sample and a 125 Hz Nyquist limit. Both the desired band and 60 Hz hum are represented. Before hardware capture, verify analog anti-alias filtering because digital filters cannot undo aliasing.
@@ -100,7 +121,8 @@ The moving window replays six seconds at a time from a preprocessed 12-second si
 - [x] Phase 1 — Simulate, filter, detect, plot and compare against known beat times. Only the three Python packages above are needed.
 - [x] Phase 1B — Measure SNR and interference attenuation, inspect spectra and characterize the offline filter response.
 - [x] Phase 1C — Replay simulated ECG, adjust noise and filters, inspect metrics and export CSV.
-- [ ] Phase 2 — When the replacement AD8232 arrives, install [Arduino IDE](https://www.arduino.cc/en/software/) and the board package for the exact Uno revision. Open firmware/ad8232_reader.ino and accept the IDE prompt to create a matching sketch folder in a working copy. Verify and upload. Check one ADC count per line at 115200 baud and measure the actual sample rate. Close Serial Monitor before Python opens the port. Only then install pyserial with `.\.venv\Scripts\python.exe -m pip install pyserial` and verify with `.\.venv\Scripts\python.exe -m serial.tools.list_ports`. Add a capture script, check dropped samples and compare bench results.
+- [x] Phase 2A — Test capture parsing and CSV export with simulated Uno data.
+- [ ] Phase 2B — When the replacement AD8232 arrives, install [Arduino IDE](https://www.arduino.cc/en/software/) and the board package for the exact Uno revision. Open firmware/ad8232_reader.ino and accept the IDE prompt to create a matching sketch folder in a working copy. Verify and upload. Check one ADC count per line at 115200 baud and measure the actual sample rate. Close Serial Monitor before Python opens the port. Only then install pyserial with `.\.venv\Scripts\python.exe -m pip install pyserial` and verify with `.\.venv\Scripts\python.exe -m serial.tools.list_ports`. Test the capture script, check for dropped samples and compare bench results.
 - [ ] Phase 3 — Once bench wiring is verified, install [KiCad](https://www.kicad.org/download/) for schematic capture, electrical checks, PCB layout, design rules and STEP export. Save design files in hardware/.
 - [ ] Phase 4 — Once board dimensions and connectors are fixed, install [FreeCAD](https://www.freecad.org/downloads.php) for a parametric printable enclosure around the STEP model. Save source and print files in cad/. SolidWorks Student can substitute if available. Use TMU AutoCAD only if a separate 2D drawing is needed.
 - [ ] Phase 5 — Document repeatability, timing, limitations and assembly. Use TMU MATLAB only if an independent DSP comparison is planned.
