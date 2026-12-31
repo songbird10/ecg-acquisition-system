@@ -47,6 +47,32 @@ In VS Code use **Python → Select Interpreter** from the command palette and se
 
 The 12-second example uses Gaussian P, Q, R, S and T waves with mildly varying beat spacing around 72 BPM. Noise includes 0.25 Hz drift, 60 Hz interference and high-pass filtered random noise above roughly 45 Hz. Seed 42 gives 14 peaks, 13 RR intervals (796–864 ms), 71.77 BPM and a maximum timing error of 4 ms. The script checks equal beat counts and ordered times within 20 ms of the generated centers. Seeds 0–99 also passed with a worst error of 4 ms. Only the noise changes across seeds. This does not validate performance on real ECGs, inverted leads or motion artifacts.
 
+## Phase 1B · Filter validation
+
+Run from the repository root with the existing Phase 1 environment.
+
+```powershell
+.\.venv\Scripts\python.exe software/validate_filters.py
+```
+
+The script regenerates both figures and [full-precision measurements](results/filter_metrics.csv). The default 12-second record uses seed 42.
+
+| Metric | Input | Filtered | Improvement | Range across seeds 0–99 |
+| --- | ---: | ---: | ---: | ---: |
+| Reference SNR | −1.86 dB | 13.60 dB | 15.46 dB | 13.22–21.01 dB |
+| 0.25 Hz peak amplitude | 0.31717 mV | 0.02542 mV | 21.92 dB | 20.66–24.27 dB |
+| 60 Hz peak amplitude | 0.11024 mV | 0.000171 mV | 56.18 dB | 54.95–60.75 dB |
+
+SNR uses 20 log10 of the clean ECG standard deviation divided by the standard deviation of the error relative to that same clean ECG. This ignores DC offset and counts filter distortion as error. The range shows the minimum and maximum improvement when varying only the random hiss. All 100 runs retained the expected 14 beats within 20 ms. The command above reproduces the default run only.
+
+![FFT amplitude and Welch power density](results/ecg_spectrum.png)
+
+The full-record FFT has 1/12 Hz bin spacing. Both interference frequencies fall on exact bins. Attenuation uses 20 log10 of input amplitude divided by output amplitude at each bin. These bins also contain ECG and noise contributions. The lower plot uses Welch averaging with 4-second Hann windows and 50% overlap. The red guide marks mains interference.
+
+![Combined filter response and close-up of the notch](results/filter_response.png)
+
+The theoretical gain uses the squared magnitude of the single-pass response because filtering runs in both directions. The nominal band edges are therefore about −6 dB. The ideal notch has zero gain at 60 Hz, while the finite record retains a small residual from effects such as edge transients. The measured attenuation describes the entire cascade.
+
 ## Engineering choices
 
 - **250 Hz** gives 4 ms per sample and a 125 Hz Nyquist limit. Both the desired band and 60 Hz hum are represented. Before hardware capture, verify analog anti-alias filtering because digital filters cannot undo aliasing.
@@ -57,6 +83,7 @@ The 12-second example uses Gaussian P, Q, R, S and T waves with mildly varying b
 ## Roadmap and installation triggers
 
 - [x] Phase 1 — Simulate, filter, detect, plot and compare against known beat times. Only the three Python packages above are needed.
+- [x] Phase 1B — Measure SNR and interference attenuation, inspect spectra and characterize the offline filter response.
 - [ ] Phase 2 — When the replacement AD8232 arrives, install [Arduino IDE](https://www.arduino.cc/en/software/) and the board package for the exact Uno revision. Open firmware/ad8232_reader.ino and accept the IDE prompt to create a matching sketch folder in a working copy. Verify and upload. Check one ADC count per line at 115200 baud and measure the actual sample rate. Close Serial Monitor before Python opens the port. Only then install pyserial with `.\.venv\Scripts\python.exe -m pip install pyserial` and verify with `.\.venv\Scripts\python.exe -m serial.tools.list_ports`. Add a capture script, check dropped samples and compare bench results.
 - [ ] Phase 3 — Once bench wiring is verified, install [KiCad](https://www.kicad.org/download/) for schematic capture, electrical checks, PCB layout, design rules and STEP export. Save design files in hardware/.
 - [ ] Phase 4 — Once board dimensions and connectors are fixed, install [FreeCAD](https://www.freecad.org/downloads.php) for a parametric printable enclosure around the STEP model. Save source and print files in cad/. SolidWorks Student can substitute if available. Use TMU AutoCAD only if a separate 2D drawing is needed.
