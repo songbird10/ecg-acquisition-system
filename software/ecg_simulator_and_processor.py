@@ -11,7 +11,7 @@ FS = 250
 OUTPUT = Path(__file__).resolve().parents[1] / "results" / "raw_vs_filtered_ecg.png"
 
 
-def simulate(seed=42, *, include_clean=False):
+def simulate(seed=42, *, include_clean=False, wander=.32, hum=.11, hiss_rms=.06):
     rng = np.random.default_rng(seed)
     t = np.arange(12 * FS) / FS
     clean = np.zeros_like(t)
@@ -31,7 +31,7 @@ def simulate(seed=42, *, include_clean=False):
 
     highpass = signal.butter(2, 45, "highpass", fs=FS, output="sos")
     hiss = signal.sosfilt(highpass, rng.normal(size=t.size))
-    raw = clean + .32 * sine(.25) + .11 * sine(60) + .06 * hiss / hiss.std()
+    raw = clean + wander * sine(.25) + hum * sine(60) + hiss_rms * hiss / hiss.std()
     record = t, raw, np.array(beats)
     return (*record, clean) if include_clean else record
 
@@ -42,9 +42,16 @@ def filter_sections():
     return notch, band
 
 
-def process(raw):
-    filtered = signal.sosfiltfilt(np.vstack(filter_sections()), raw)
+def analyze(raw, *, bandpass=True, notch=True):
+    """Return samples and detections even when rate estimation is unavailable."""
+    sections = [s for s, enabled in zip(filter_sections(), (notch, bandpass)) if enabled]
+    filtered = signal.sosfiltfilt(np.vstack(sections), raw) if sections else raw.copy()
     peaks, _ = signal.find_peaks(filtered, distance=round(.30 * FS), prominence=.55)
+    return filtered, peaks
+
+
+def process(raw):
+    filtered, peaks = analyze(raw)
     if peaks.size < 2:
         raise ValueError("Need at least two R-peaks to estimate rate.")
     rr = np.diff(peaks) / FS

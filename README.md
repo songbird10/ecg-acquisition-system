@@ -73,6 +73,21 @@ The full-record FFT has 1/12 Hz bin spacing. Both interference frequencies fall 
 
 The theoretical gain uses the squared magnitude of the single-pass response because filtering runs in both directions. The nominal band edges are therefore about −6 dB. The ideal notch has zero gain at 60 Hz, while the finite record retains a small residual from effects such as edge transients. The measured attenuation describes the entire cascade.
 
+## Phase 1C · Interactive ECG lab
+
+Install the dashboard dependencies only when starting Phase 1C. Run from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r software/requirements-dashboard.txt
+.\.venv\Scripts\python.exe -m streamlit run software/dashboard.py --server.address 127.0.0.1
+```
+
+Open the local URL printed in the terminal. Stop with Ctrl+C. To run the dashboard test, use `.\.venv\Scripts\python.exe software/test_dashboard.py`.
+
+The moving window replays six seconds at a time from a preprocessed 12-second simulation. Disable replay for the entire trace. BPM, mean RR and 60 Hz amplitude summarize all 3,000 samples. Download CSV includes time in seconds, input and output in mV, peak flags and RR in milliseconds on each peak after the first.
+
+**Try a controlled comparison.** Keep the bandpass enabled. Turn off the notch and click **Apply settings**. Record the 60 Hz amplitude, then restore the notch and compare. The random seed stays fixed. A timing warning means detected beats differ from the known simulation by count or by more than 20 ms.
+
 ## Engineering choices
 
 - **250 Hz** gives 4 ms per sample and a 125 Hz Nyquist limit. Both the desired band and 60 Hz hum are represented. Before hardware capture, verify analog anti-alias filtering because digital filters cannot undo aliasing.
@@ -84,6 +99,7 @@ The theoretical gain uses the squared magnitude of the single-pass response beca
 
 - [x] Phase 1 — Simulate, filter, detect, plot and compare against known beat times. Only the three Python packages above are needed.
 - [x] Phase 1B — Measure SNR and interference attenuation, inspect spectra and characterize the offline filter response.
+- [x] Phase 1C — Replay simulated ECG, adjust noise and filters, inspect metrics and export CSV.
 - [ ] Phase 2 — When the replacement AD8232 arrives, install [Arduino IDE](https://www.arduino.cc/en/software/) and the board package for the exact Uno revision. Open firmware/ad8232_reader.ino and accept the IDE prompt to create a matching sketch folder in a working copy. Verify and upload. Check one ADC count per line at 115200 baud and measure the actual sample rate. Close Serial Monitor before Python opens the port. Only then install pyserial with `.\.venv\Scripts\python.exe -m pip install pyserial` and verify with `.\.venv\Scripts\python.exe -m serial.tools.list_ports`. Add a capture script, check dropped samples and compare bench results.
 - [ ] Phase 3 — Once bench wiring is verified, install [KiCad](https://www.kicad.org/download/) for schematic capture, electrical checks, PCB layout, design rules and STEP export. Save design files in hardware/.
 - [ ] Phase 4 — Once board dimensions and connectors are fixed, install [FreeCAD](https://www.freecad.org/downloads.php) for a parametric printable enclosure around the STEP model. Save source and print files in cad/. SolidWorks Student can substitute if available. Use TMU AutoCAD only if a separate 2D drawing is needed.
